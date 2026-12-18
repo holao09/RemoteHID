@@ -1,0 +1,92 @@
+### RemoteHID REST API v1 — Request Examples
+### Thay @host bằng IP của ESP32 (hoặc remotehid.local) và @apiKey bằng API Key nhận được lúc Setup.
+
+@host = http://remotehid.local
+@apiKey = REPLACE_WITH_YOUR_API_KEY
+
+### 1. Lấy trạng thái tổng thể (PC USB, Wi-Fi, Task đang chạy)
+GET {{host}}/api/v1/status
+X-API-Key: {{apiKey}}
+
+### 2. Gửi lệnh trực tiếp 1 lần — Tổ hợp phím nhanh (shorthand)
+POST {{host}}/api/v1/cmd/immediate
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{
+  "keys": ["CTRL", "S"],
+  "hold_ms": 50
+}
+
+### 3. Gửi lệnh trực tiếp 1 lần — Chuỗi nhiều bước (tạm dừng Periodic Task nếu đang chạy)
+POST {{host}}/api/v1/cmd/immediate
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{
+  "conflict_policy": "pause_and_resume",
+  "steps": [
+    { "type": "key", "keys": ["CTRL", "A"], "hold_ms": 50 },
+    { "type": "delay", "ms": 150 },
+    { "type": "text", "value": "Hello from RemoteHID!", "char_delay_min_ms": 40, "char_delay_max_ms": 110 },
+    { "type": "key", "keys": ["ENTER"], "hold_ms": 50 }
+  ]
+}
+
+### 4. Khởi chạy Periodic Task — Giả lập người dùng đang typing lặp theo chu kỳ
+POST {{host}}/api/v1/task/start
+Content-Type: application/json
+X-API-Key: {{apiKey}}
+
+{
+  "task_id": "typing-sim-01",
+  "name": "Gia lap nguoi dung dang go phim",
+  "repeat_count": 0,
+  "start_delay_ms": 1000,
+  "loop_delay_min_ms": 15000,
+  "loop_delay_max_ms": 30000,
+  "pause_on_disconnect": true,
+  "steps": [
+    { "type": "text", "value": "Checking status...", "char_delay_min_ms": 60, "char_delay_max_ms": 180 },
+    { "type": "delay", "min_ms": 500, "max_ms": 1500 },
+    { "type": "key", "keys": ["ENTER"], "hold_ms": 50 },
+    { "type": "delay", "min_ms": 800, "max_ms": 2000 },
+    { "type": "key", "keys": ["CTRL", "S"], "hold_ms": 50 }
+  ]
+}
+
+### 5. Xem tiến độ Task hiện tại
+GET {{host}}/api/v1/task
+X-API-Key: {{apiKey}}
+
+### 6. Tạm dừng Task (Pause)
+POST {{host}}/api/v1/task/pause
+X-API-Key: {{apiKey}}
+
+### 7. Tiếp tục Task (Resume)
+POST {{host}}/api/v1/task/resume
+X-API-Key: {{apiKey}}
+
+### 8. Dừng hẳn Task (Stop & Release All)
+POST {{host}}/api/v1/task/stop
+X-API-Key: {{apiKey}}
+
+### 9. Emergency Release All (Chống kẹt phím)
+POST {{host}}/api/v1/hid/release-all
+X-API-Key: {{apiKey}}
+
+### 10. Đánh thức PC từ Sleep (USB Remote Wakeup)
+POST {{host}}/api/v1/hid/wakeup
+X-API-Key: {{apiKey}}
+
+### 11. Khởi động lại thiết bị
+POST {{host}}/api/v1/system/reboot
+X-API-Key: {{apiKey}}
+
+### 12. Tạo mới Random API Key (Static Key không đổi)
+POST {{host}}/api/v1/system/rotate-key
+X-API-Key: {{apiKey}}
+
+### 13. Xóa Wi-Fi và chuyển về chế độ SETUP_AP
+POST {{host}}/api/v1/system/reset-wifi
+X-API-Key: {{apiKey}}
