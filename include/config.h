@@ -22,6 +22,7 @@
 #endif
 
 #if REMOTEHID_DEBUG
+#include <cstring>
 #include <USBCDC.h>
 extern USBCDC USBSerial;
 #define LOG_PRINTF(fmt, ...) USBSerial.printf("[RemoteHID] " fmt "\n", ##__VA_ARGS__)
@@ -29,6 +30,22 @@ extern USBCDC USBSerial;
 #else
 #define LOG_PRINTF(fmt, ...) ((void)0)
 #define LOG_PRINTLN(msg)     ((void)0)
+#endif
+
+// ============================================================================
+// Display Language Selection (Compile-Time i18n)
+// ============================================================================
+#define LANG_VI 0
+#define LANG_EN 1
+
+#ifndef REMOTEHID_LANG
+#define REMOTEHID_LANG LANG_VI
+#endif
+
+#if REMOTEHID_LANG == LANG_EN
+constexpr const char* FW_LANG = "en";
+#else
+constexpr const char* FW_LANG = "vi";
 #endif
 
 // ============================================================================

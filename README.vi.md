@@ -79,19 +79,21 @@ Xem bộ request JSON mẫu tại [docs/api_examples.http](docs/api_examples.htt
 
 ## Hướng dẫn Build & Nạp Firmware (PlatformIO)
 
-Có 3 môi trường trong [platformio.ini](platformio.ini):
-- `esp32s3_release`: **Thuần USB HID** (Keyboard + System Control, tắt cổng COM ảo — khuyên dùng thực tế & tối ưu cho S3 Sleep/Wake). *Khi nạp lại code, giữ nút `BOOT` lúc cắm cáp USB để vào Download Mode.*
-- `esp32s3_dev`: **Composite USB** (HID + cổng COM Serial debug). Gõ `info` trên Serial Monitor (115200 baud) để in IP và cả 2 API Key.
-- `esp32s3_zero`: Dành cho Waveshare ESP32-S3 Zero (`RGB_LED_PIN = 21`, bản dev).
+Ngôn ngữ hiển thị của firmware (Web Setup Portal, Bảng điều khiển và toàn bộ thông báo REST API) được chọn ngay ở **thời điểm biên dịch** qua cờ `REMOTEHID_LANG` (`LANG_VI` hoặc `LANG_EN` trong [include/i18n.h](include/i18n.h) và [include/web_pages.h](include/web_pages.h)) — chỉ nạp đúng 1 ngôn ngữ nên không tốn thêm Flash/RAM.
+
+Các môi trường build trong [platformio.ini](platformio.ini):
+- `esp32s3_release` *(Tiếng Việt)* / `esp32s3_release_en` *(Tiếng Anh)*: **Thuần USB HID** (Keyboard + System Control, tắt cổng COM ảo — khuyên dùng thực tế & tối ưu cho S3 Sleep/Wake). *Khi nạp lại code, giữ nút `BOOT` lúc cắm cáp USB để vào Download Mode.*
+- `esp32s3_dev` *(Tiếng Việt)* / `esp32s3_dev_en` *(Tiếng Anh)*: **Composite USB** (HID + cổng COM Serial debug). Gõ `info` trên Serial Monitor (115200 baud) để in IP và cả 2 API Key.
+- `esp32s3_zero` *(Tiếng Việt)* / `esp32s3_zero_en` *(Tiếng Anh)*: Dành cho Waveshare ESP32-S3 Zero (`RGB_LED_PIN = 21`, bản dev).
 
 ```powershell
-# Biên dịch bản release
-python -m platformio run -e esp32s3_release
-
-# Nạp bản release (giữ nút BOOT lúc cắm USB để vào Download Mode)
+# Biên dịch & nạp bản release Tiếng Việt (giữ nút BOOT lúc cắm USB)
 python -m platformio run -e esp32s3_release -t upload
 
-# Biên dịch & nạp bản dev có Serial debug
+# Biên dịch & nạp bản release Tiếng Anh
+python -m platformio run -e esp32s3_release_en -t upload
+
+# Biên dịch & nạp bản dev có Serial debug (thêm _en cho bản Tiếng Anh)
 python -m platformio run -e esp32s3_dev -t upload
 python -m platformio device monitor -b 115200
 ```

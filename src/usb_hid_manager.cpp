@@ -1,5 +1,6 @@
 #include "usb_hid_manager.h"
 #include "config.h"
+#include "i18n.h"
 
 #include <USB.h>
 #include <USBHIDKeyboard.h>
@@ -170,8 +171,8 @@ WakeupResult UsbHidManager::sleepHost(uint32_t maxPollMs) {
         res.method       = "not_connected";
         res.final_status = cur;
         res.message      = (cur.state == UsbConnState::SUSPENDED)
-                               ? "PC hiện đã đang ở trạng thái ngủ (SUSPENDED)"
-                               : "USB chưa kết nối PC nên không thể gửi lệnh Sleep";
+                               ? Str::MSG_SLEEP_ALREADY
+                               : Str::MSG_SLEEP_DISCONNECTED;
         return res;
     }
 
@@ -201,13 +202,12 @@ WakeupResult UsbHidManager::sleepHost(uint32_t maxPollMs) {
     res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
 
     if (!res.wakeup_sent) {
-        res.message = "Không thể gửi HID System Sleep report (HID endpoint chưa sẵn sàng)";
+        res.message = Str::MSG_SLEEP_SEND_FAILED;
     } else if (res.final_status.state == UsbConnState::SUSPENDED) {
-        res.message = "Đã gửi lệnh HID Sleep (0x82) — PC đã chuyển sang trạng thái ngủ sau " +
-                      String(res.waited_ms) + " ms";
+        res.message = String(Str::MSG_SLEEP_OK_PREFIX) + String(res.waited_ms) + Str::MSG_MS_SUFFIX;
     } else {
-        res.message = "Đã gửi lệnh HID Sleep (0x82) tới PC — trạng thái USB sau " +
-                      String(res.waited_ms) + " ms: " + String(usbStateToString(res.final_status.state));
+        res.message = String(Str::MSG_SLEEP_WAIT_PREFIX) + String(res.waited_ms) +
+                      Str::MSG_MS_COLON_SPACE + String(usbStateToString(res.final_status.state));
     }
     return res;
 }
@@ -273,7 +273,7 @@ WakeupResult UsbHidManager::reconnectUsb(uint32_t maxPollMs, bool force) {
         res.waited_ms    = 0;
         res.method       = "blocked_while_suspended";
         res.final_status = getStatus();
-        res.message      = "PC đang ngủ (SUSPENDED) — đã chặn reset USB để giữ nguyên quyền Remote Wakeup. Hãy bấm 'Đánh thức PC'!";
+        res.message      = Str::MSG_RECONN_BLOCKED;
         return res;
     }
 
@@ -293,10 +293,10 @@ WakeupResult UsbHidManager::reconnectUsb(uint32_t maxPollMs, bool force) {
     res.final_status = getStatus();
     res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
     if (res.pc_awake) {
-        res.message = "Đã reset bộ điều khiển USB DWC2 và kết nối lại PC sau " + String(res.waited_ms) + " ms";
+        res.message = String(Str::MSG_RECONN_OK_PREFIX) + String(res.waited_ms) + Str::MSG_MS_SUFFIX;
     } else {
-        res.message = "Đã reset bộ điều khiển USB DWC2 nhưng sau " + String(res.waited_ms) +
-                      " ms USB vẫn ở trạng thái " + String(usbStateToString(res.final_status.state));
+        res.message = String(Str::MSG_RECONN_WAIT_PREFIX) + String(res.waited_ms) +
+                      Str::MSG_MS_STILL_STATE + String(usbStateToString(res.final_status.state));
     }
     return res;
 }
@@ -322,7 +322,7 @@ WakeupResult UsbHidManager::remoteWakeup(uint32_t maxPollMs) {
         res.pc_awake     = true;
         res.waited_ms    = millis() - overallStart;
         res.method       = "hid_key_nudge";
-        res.message      = "USB đang hoạt động (tắt màn hình / Modern Standby) — đã gửi nhịp phím Shift để bật màn hình";
+        res.message      = Str::MSG_WAKE_NUDGE;
         res.final_status = getStatus();
         return res;
     }
@@ -374,10 +374,9 @@ WakeupResult UsbHidManager::remoteWakeup(uint32_t maxPollMs) {
         res.final_status = getStatus();
         res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
         if (res.pc_awake) {
-            res.message = "Đã đánh thức PC thành công (USB đã kết nối lại sau " + String(res.waited_ms) + " ms)";
+            res.message = String(Str::MSG_WAKE_OK_PREFIX) + String(res.waited_ms) + Str::MSG_WAKE_OK_SUFFIX;
         } else {
-            res.message = "Đã gửi tín hiệu đánh thức (đang tiếp tục tự nối lại USB nền thêm 10s nếu PC thức chậm); trạng thái hiện tại: " +
-                          String(usbStateToString(res.final_status.state));
+            res.message = String(Str::MSG_WAKE_BG_WATCH) + String(usbStateToString(res.final_status.state));
         }
         return res;
     }
@@ -396,7 +395,7 @@ WakeupResult UsbHidManager::remoteWakeup(uint32_t maxPollMs) {
         res.waited_ms    = millis() - overallStart;
         res.final_status = getStatus();
         res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
-        res.message      = "Đã phát xung USB Resume (DCD) — PC đã kết nối lại sau " + String(res.waited_ms) + " ms";
+        res.message      = String(Str::MSG_WAKE_DCD_OK_PREFIX) + String(res.waited_ms) + Str::MSG_MS_SUFFIX;
         return res;
     }
 
@@ -416,10 +415,10 @@ WakeupResult UsbHidManager::remoteWakeup(uint32_t maxPollMs) {
     res.final_status = getStatus();
     res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
     if (res.pc_awake) {
-        res.message = "Đã đánh thức & reset USB DWC2 thành công sau " + String(res.waited_ms) + " ms";
+        res.message = String(Str::MSG_WAKE_RST_OK_PREFIX) + String(res.waited_ms) + Str::MSG_MS_SUFFIX;
     } else {
-        res.message = "Đã phát xung Resume + reset USB DWC2 nhưng sau " + String(res.waited_ms) +
-                      " ms USB vẫn ở trạng thái " + String(usbStateToString(res.final_status.state));
+        res.message = String(Str::MSG_WAKE_RST_WAIT_PRE) + String(res.waited_ms) +
+                      Str::MSG_MS_STILL_STATE + String(usbStateToString(res.final_status.state));
     }
     return res;
 }

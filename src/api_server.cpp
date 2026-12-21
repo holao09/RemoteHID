@@ -1,5 +1,6 @@
 #include "api_server.h"
 #include "config.h"
+#include "i18n.h"
 #include "web_pages.h"
 
 #include <WiFi.h>
@@ -104,7 +105,7 @@ bool ApiServer::requireAuth() {
     bool matchRandom = (config_ != nullptr) && constantTimeEquals(provided, config_->api_key);
 
     if (!matchStatic && !matchRandom) {
-        sendError(401, "Unauthorized: invalid or missing X-API-Key");
+        sendError(401, Str::ERR_UNAUTHORIZED);
         return false;
     }
     return true;
@@ -115,7 +116,7 @@ bool ApiServer::parseStepsArray(JsonArrayConst arr,
                                 String& outError) {
     outSteps.clear();
     if (arr.isNull() || arr.size() == 0) {
-        outError = "Trường 'steps' phải là mảng có ít nhất 1 phần tử";
+        outError = Str::ERR_STEPS_ARRAY_EMPTY;
         return false;
     }
     outSteps.reserve(arr.size());
@@ -123,7 +124,7 @@ bool ApiServer::parseStepsArray(JsonArrayConst arr,
     size_t idx = 0;
     for (JsonVariantConst item : arr) {
         if (!item.is<JsonObjectConst>()) {
-            outError = "Bước #" + String(idx) + " phải là đối tượng JSON";
+            outError = String(Str::ERR_STEP_PREFIX) + String(idx) + Str::ERR_STEP_MUST_BE_OBJ;
             return false;
         }
         JsonObjectConst obj = item.as<JsonObjectConst>();
@@ -165,7 +166,7 @@ bool ApiServer::parseStepsArray(JsonArrayConst arr,
                 }
             }
         } else {
-            outError = "Bước #" + String(idx) + ": loại 'type' không hợp lệ ('text', 'key', hoặc 'delay')";
+            outError = String(Str::ERR_STEP_PREFIX) + String(idx) + Str::ERR_STEP_INVALID_TYPE;
             return false;
         }
 
@@ -189,7 +190,7 @@ void ApiServer::handleRoot() {
 
 void ApiServer::handleSetupInfo() {
     if (wifi_->getMode() != DeviceMode::SETUP_AP) {
-        sendError(403, "Chỉ khả dụng trong chế độ cài đặt SETUP_AP");
+        sendError(403, Str::ERR_SETUP_ONLY);
         return;
     }
     wifi_->touchPortalActivity();
@@ -203,7 +204,7 @@ void ApiServer::handleSetupInfo() {
 
 void ApiServer::handleSetupScan() {
     if (wifi_->getMode() != DeviceMode::SETUP_AP) {
-        sendError(403, "Chỉ khả dụng trong chế độ cài đặt SETUP_AP");
+        sendError(403, Str::ERR_SETUP_ONLY);
         return;
     }
     wifi_->touchPortalActivity();
@@ -257,7 +258,7 @@ void ApiServer::handleSetupScan() {
 
 void ApiServer::handleSetupConnect() {
     if (wifi_->getMode() != DeviceMode::SETUP_AP) {
-        sendError(403, "Chỉ khả dụng trong chế độ cài đặt SETUP_AP");
+        sendError(403, Str::ERR_SETUP_ONLY);
         return;
     }
     wifi_->touchPortalActivity();
@@ -265,7 +266,7 @@ void ApiServer::handleSetupConnect() {
     JsonDocument req;
     DeserializationError err = deserializeJson(req, server_.arg("plain"));
     if (err) {
-        sendError(400, "Dữ liệu JSON không hợp lệ");
+        sendError(400, Str::ERR_INVALID_JSON);
         return;
     }
 
@@ -305,7 +306,7 @@ void ApiServer::handleNotFound() {
         server_.send(302, "text/plain", "");
         return;
     }
-    sendError(404, "Endpoint not found");
+    sendError(404, Str::ERR_NOT_FOUND);
 }
 
 // ============================================================================
@@ -322,6 +323,7 @@ void ApiServer::handleStatus() {
     dev["name"]            = config_->device_name;
     dev["board"]           = BOARD_NAME;
     dev["fw_version"]      = FW_VERSION;
+    dev["lang"]            = FW_LANG;
     dev["mode"]            = deviceModeToString(wifi_->getMode());
     dev["uptime_sec"]      = millis() / 1000;
     dev["free_heap_bytes"] = ESP.getFreeHeap();
@@ -365,14 +367,14 @@ void ApiServer::handleImmediate() {
 
     String body = server_.arg("plain");
     if (body.length() > MAX_JSON_BODY_BYTES) {
-        sendError(413, "Dữ liệu gửi lên quá lớn");
+        sendError(413, Str::ERR_PAYLOAD_TOO_LARGE);
         return;
     }
 
     JsonDocument req;
     DeserializationError err = deserializeJson(req, body);
     if (err) {
-        sendError(400, String("Dữ liệu JSON không hợp lệ: ") + err.c_str());
+        sendError(400, String(Str::ERR_INVALID_JSON_PREFIX) + err.c_str());
         return;
     }
 
@@ -413,7 +415,7 @@ void ApiServer::handleImmediate() {
         }
         cmd.steps.push_back(s);
     } else {
-        sendError(400, "Cần cung cấp 'steps', 'text', hoặc 'keys'");
+        sendError(400, Str::ERR_NEED_STEPS_OR_KEYS);
         return;
     }
 
@@ -435,14 +437,14 @@ void ApiServer::handleTaskStart() {
 
     String body = server_.arg("plain");
     if (body.length() > MAX_JSON_BODY_BYTES) {
-        sendError(413, "Dữ liệu gửi lên quá lớn");
+        sendError(413, Str::ERR_PAYLOAD_TOO_LARGE);
         return;
     }
 
     JsonDocument req;
     DeserializationError err = deserializeJson(req, body);
     if (err) {
-        sendError(400, String("Dữ liệu JSON không hợp lệ: ") + err.c_str());
+        sendError(400, String(Str::ERR_INVALID_JSON_PREFIX) + err.c_str());
         return;
     }
 
@@ -513,7 +515,7 @@ void ApiServer::handleTaskGet() {
 void ApiServer::handleTaskPause() {
     if (!requireAuth()) return;
     if (!engine_->pause()) {
-        sendError(409, "Không có tác vụ lặp nào đang chạy để tạm dừng");
+        sendError(409, Str::ERR_NO_TASK_TO_PAUSE);
         return;
     }
     JsonDocument doc;
@@ -525,7 +527,7 @@ void ApiServer::handleTaskPause() {
 void ApiServer::handleTaskResume() {
     if (!requireAuth()) return;
     if (!engine_->resume()) {
-        sendError(409, "Không có tác vụ lặp nào đang tạm dừng để tiếp tục");
+        sendError(409, Str::ERR_NO_TASK_TO_RESUME);
         return;
     }
     JsonDocument doc;
@@ -548,7 +550,7 @@ void ApiServer::handleHidReleaseAll() {
     engine_->emergencyRelease();
     JsonDocument doc;
     doc["ok"]      = true;
-    doc["message"] = "Released all HID keys";
+    doc["message"] = Str::MSG_RELEASED_ALL;
     sendJson(200, doc);
 }
 
@@ -673,7 +675,7 @@ void ApiServer::handleSystemReboot() {
     wifi_->scheduleReboot(1000);
     JsonDocument doc;
     doc["ok"]      = true;
-    doc["message"] = "Rebooting in 1 second";
+    doc["message"] = Str::MSG_REBOOTING;
     sendJson(200, doc);
 }
 
@@ -684,14 +686,14 @@ void ApiServer::handleSystemResetWifi() {
     JsonDocument doc;
     doc["ok"]      = true;
     doc["ap_ssid"] = wifi_->getApSsid();
-    doc["message"] = "Đang xóa cấu hình Wi-Fi và chuyển về chế độ SETUP_AP";
+    doc["message"] = Str::MSG_RESETTING_WIFI;
     sendJson(200, doc);
 }
 
 void ApiServer::handleSystemRotateKey() {
     if (!requireAuth()) return;
     if (!config_ || !storage_) {
-        sendError(500, "Lỗi hệ thống lưu trữ");
+        sendError(500, Str::ERR_STORAGE_UNAVAILABLE);
         return;
     }
     config_->api_key = StorageManager::generateApiKey();
@@ -700,6 +702,6 @@ void ApiServer::handleSystemRotateKey() {
     JsonDocument doc;
     doc["ok"]             = true;
     doc["random_api_key"] = config_->api_key;
-    doc["message"]        = "Đã tạo mới Random API Key (Static Key không thay đổi)";
+    doc["message"]        = Str::MSG_KEY_ROTATED;
     sendJson(200, doc);
 }

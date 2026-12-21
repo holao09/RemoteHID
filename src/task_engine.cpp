@@ -1,5 +1,6 @@
 #include "task_engine.h"
 #include "config.h"
+#include "i18n.h"
 #include "key_mapper.h"
 
 #include <esp_system.h>
@@ -21,29 +22,29 @@ bool TaskEngine::validateSteps(const std::vector<ActionStep>& steps,
                                size_t maxSteps,
                                String& outError) {
     if (steps.empty()) {
-        outError = "Danh sách bước (steps) không được rỗng";
+        outError = Str::ERR_STEPS_EMPTY;
         return false;
     }
     if (steps.size() > maxSteps) {
-        outError = "Số lượng bước vượt quá giới hạn (" + String(maxSteps) + ")";
+        outError = String(Str::ERR_STEPS_LIMIT_PREFIX) + String(maxSteps) + Str::ERR_STEPS_LIMIT_SUFFIX;
         return false;
     }
     for (size_t i = 0; i < steps.size(); ++i) {
         const auto& s = steps[i];
         if (s.type == StepType::KEY) {
             if (s.keys.empty() || s.keys.size() > MAX_KEYS_PER_STEP) {
-                outError = "Bước #" + String(i) + ": số phím phải từ 1 đến " + String(MAX_KEYS_PER_STEP);
+                outError = String(Str::ERR_STEP_PREFIX) + String(i) + Str::ERR_KEYS_RANGE_MID + String(MAX_KEYS_PER_STEP);
                 return false;
             }
             std::vector<uint8_t> codes;
             String badKey;
             if (!KeyMapper::resolveKeyList(s.keys, codes, badKey)) {
-                outError = "Bước #" + String(i) + ": không hỗ trợ phím '" + badKey + "'";
+                outError = String(Str::ERR_STEP_PREFIX) + String(i) + Str::ERR_UNSUPPORTED_KEY_MID + badKey + Str::ERR_QUOTE_SUFFIX;
                 return false;
             }
         } else if (s.type == StepType::TEXT) {
             if (s.text.isEmpty()) {
-                outError = "Bước #" + String(i) + ": chuỗi văn bản bị rỗng";
+                outError = String(Str::ERR_STEP_PREFIX) + String(i) + Str::ERR_TEXT_EMPTY_SUFFIX;
                 return false;
             }
         }
@@ -57,7 +58,7 @@ bool TaskEngine::submitImmediate(const ImmediateCommand& cmd, String& outError, 
         return false;
     }
     if (!hid_ || !hid_->isConnected()) {
-        outError    = "Máy tính chưa kết nối USB HID (đã ngắt hoặc đang ngủ)";
+        outError    = Str::ERR_PC_USB_DISCONNECTED;
         outHttpCode = 503;
         return false;
     }
@@ -66,7 +67,7 @@ bool TaskEngine::submitImmediate(const ImmediateCommand& cmd, String& outError, 
 
     if (state_ == TaskState::EXECUTING_IMMEDIATE) {
         xSemaphoreGive(mutex_);
-        outError    = "Đang thực thi một lệnh trực tiếp khác";
+        outError    = Str::ERR_IMMEDIATE_BUSY;
         outHttpCode = 409;
         return false;
     }
@@ -77,7 +78,7 @@ bool TaskEngine::submitImmediate(const ImmediateCommand& cmd, String& outError, 
     if (hasPeriodic_ && state_ == TaskState::RUNNING) {
         if (cmd.conflict_policy == ConflictPolicy::REJECT) {
             xSemaphoreGive(mutex_);
-            outError    = "Thiết bị đang chạy tác vụ lặp (conflict_policy=reject)";
+            outError    = Str::ERR_PERIODIC_REJECT;
             outHttpCode = 409;
             return false;
         }

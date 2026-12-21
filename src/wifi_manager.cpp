@@ -1,5 +1,6 @@
 #include "wifi_manager.h"
 #include "config.h"
+#include "i18n.h"
 
 #include <WiFi.h>
 #include <ESPmDNS.h>
@@ -228,7 +229,7 @@ bool WifiManager::testAndSaveCredentials(const String& ssid,
     touchPortalActivity();
 
     if (ssid.isEmpty()) {
-        outError = "Tên mạng Wi-Fi (SSID) không được để trống";
+        outError = Str::ERR_WIFI_SSID_EMPTY;
         return false;
     }
 
@@ -261,11 +262,11 @@ bool WifiManager::testAndSaveCredentials(const String& ssid,
     if (st != WL_CONNECTED) {
         WiFi.disconnect(false);
         if (st == WL_NO_SSID_AVAIL) {
-            outError = "Không tìm thấy mạng Wi-Fi này";
+            outError = Str::ERR_WIFI_NOT_FOUND;
         } else if (st == WL_CONNECT_FAILED) {
-            outError = "Sai mật khẩu hoặc Router từ chối kết nối";
+            outError = Str::ERR_WIFI_AUTH_FAILED;
         } else {
-            outError = "Hết thời gian kết nối (15 giây) — vui lòng kiểm tra lại mật khẩu hoặc sóng Wi-Fi";
+            outError = Str::ERR_WIFI_TIMEOUT;
         }
         LOG_PRINTF("Test Wi-Fi failed: %s (status=%d)", outError.c_str(), static_cast<int>(st));
         return false;

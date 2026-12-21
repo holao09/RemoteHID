@@ -79,20 +79,22 @@ See ready-to-run JSON request examples in [docs/api_examples.http](docs/api_exam
 
 ## Build & Flash Instructions (PlatformIO)
 
-Three build profiles are defined in [platformio.ini](platformio.ini):
-- `esp32s3_release`: **Pure USB HID** (Keyboard + System Control, no virtual COM port — recommended for daily use & S3 Sleep/Wake). *Hold `BOOT` while plugging USB to enter Download Mode for future flashing.*
-- `esp32s3_dev`: **Composite USB** (HID + USB CDC Serial debug). Send `info` over Serial Monitor (115200 baud) to print current IP and both API keys.
-- `esp32s3_zero`: Waveshare ESP32-S3 Zero variant (`RGB_LED_PIN = 21`, dev mode).
+Firmware display language (Web Setup Portal, Dashboard UI, and all REST API messages) is selected at **compile time** via `REMOTEHID_LANG` (`LANG_VI` or `LANG_EN` in [include/i18n.h](include/i18n.h) and [include/web_pages.h](include/web_pages.h)) with zero extra Flash/RAM overhead.
+
+Build profiles defined in [platformio.ini](platformio.ini):
+- `esp32s3_release` *(Vietnamese)* / `esp32s3_release_en` *(English)*: **Pure USB HID** (Keyboard + System Control, no virtual COM port — recommended for daily use & S3 Sleep/Wake). *Hold `BOOT` while plugging USB to enter Download Mode for future flashing.*
+- `esp32s3_dev` *(Vietnamese)* / `esp32s3_dev_en` *(English)*: **Composite USB** (HID + USB CDC Serial debug). Send `info` over Serial Monitor (115200 baud) to print current IP and both API keys.
+- `esp32s3_zero` *(Vietnamese)* / `esp32s3_zero_en` *(English)*: Waveshare ESP32-S3 Zero variant (`RGB_LED_PIN = 21`, dev mode).
 
 ```powershell
-# Build release firmware
-python -m platformio run -e esp32s3_release
+# Build & flash English release firmware
+python -m platformio run -e esp32s3_release_en -t upload
 
-# Flash release firmware (hold BOOT while plugging USB to enter Download Mode)
+# Build & flash Vietnamese release firmware
 python -m platformio run -e esp32s3_release -t upload
 
-# Build & flash dev firmware with Serial debug
-python -m platformio run -e esp32s3_dev -t upload
+# Build & flash dev firmware with Serial debug (append _en for English)
+python -m platformio run -e esp32s3_dev_en -t upload
 python -m platformio device monitor -b 115200
 ```
 
