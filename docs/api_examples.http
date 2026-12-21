@@ -75,8 +75,16 @@ X-API-Key: {{apiKey}}
 POST {{host}}/api/v1/hid/release-all
 X-API-Key: {{apiKey}}
 
-### 10. Đánh thức PC từ Sleep (USB Remote Wakeup)
+### 10. Đánh thức PC từ Sleep (USB Remote Wakeup + polling tối đa 5s)
 POST {{host}}/api/v1/hid/wakeup
+X-API-Key: {{apiKey}}
+
+### 10b. Yêu cầu PC vào chế độ Ngủ (USB HID System Control Sleep 0x82)
+POST {{host}}/api/v1/hid/sleep
+X-API-Key: {{apiKey}}
+
+### 10c. Kết nối lại bộ điều khiển USB (chặn khi PC đang SUSPENDED)
+POST {{host}}/api/v1/hid/reconnect
 X-API-Key: {{apiKey}}
 
 ### 11. Khởi động lại thiết bị

@@ -3,12 +3,14 @@
 
 #include <USB.h>
 #include <USBHIDKeyboard.h>
+#include <USBHIDSystemControl.h>
 #include "tusb.h"
 #include "device/dcd.h"
 #include "soc/usb_struct.h"
 
-static USBHIDKeyboard g_keyboard;
-static UsbHidManager* g_hidInstance = nullptr;
+static USBHIDKeyboard      g_keyboard;
+static USBHIDSystemControl g_sysControl;
+static UsbHidManager*      g_hidInstance = nullptr;
 #if REMOTEHID_DEBUG
 USBCDC USBSerial;
 #endif
@@ -68,19 +70,21 @@ void UsbHidManager::begin() {
     USB.usbPower(100);
     USB.usbAttributes(TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP);
 #if !REMOTEHID_DEBUG
-    // Pure single-interface USB HID Keyboard (Class=0x00, fresh PID to avoid stale Composite/JTAG cache)
+    // Pure single-interface USB HID (Keyboard + System Control Sleep)
+    // Bump PID to 0x8202 so Windows reads the updated HID report descriptor cleanly
     USB.usbClass(0x00);
     USB.usbSubClass(0x00);
     USB.usbProtocol(0x00);
-    USB.PID(0x8201);
+    USB.PID(0x8202);
 #endif
     USB.onEvent(usbEventCallback);
 #if REMOTEHID_DEBUG
     USBSerial.begin();
 #endif
     g_keyboard.begin();
+    g_sysControl.begin();
     USB.begin();
-    LOG_PRINTLN("USB HID Keyboard initialized (100mA + Remote Wakeup)");
+    LOG_PRINTLN("USB HID Keyboard + System Control initialized (100mA + Remote Wakeup)");
 }
 
 bool UsbHidManager::isHwSuspended() const {
@@ -148,6 +152,64 @@ bool UsbHidManager::typeChar(char c) {
 
 void UsbHidManager::releaseAll() {
     g_keyboard.releaseAll();
+    g_sysControl.release();
+}
+
+WakeupResult UsbHidManager::sleepHost(uint32_t maxPollMs) {
+    WakeupResult res;
+    if (maxPollMs > WAKEUP_POLL_TIMEOUT_MS) {
+        maxPollMs = WAKEUP_POLL_TIMEOUT_MS;
+    }
+
+    uint32_t start = millis();
+    UsbStatusSnapshot cur = getStatus();
+    if (cur.state != UsbConnState::CONNECTED) {
+        res.wakeup_sent  = false;
+        res.pc_awake     = false;
+        res.waited_ms    = 0;
+        res.method       = "not_connected";
+        res.final_status = cur;
+        res.message      = (cur.state == UsbConnState::SUSPENDED)
+                               ? "PC hiện đã đang ở trạng thái ngủ (SUSPENDED)"
+                               : "USB chưa kết nối PC nên không thể gửi lệnh Sleep";
+        return res;
+    }
+
+    // Cancel any active post-wakeup watcher so it won't accidentally wake the PC back up
+    postWakeWatch_ = false;
+    g_keyboard.releaseAll();
+
+    // Send standard USB HID System Control: System Sleep (Usage 0x82 -> SYSTEM_CONTROL_STANDBY)
+    size_t sent = g_sysControl.press(SYSTEM_CONTROL_STANDBY);
+    vTaskDelay(pdMS_TO_TICKS(80));
+    g_sysControl.release();
+
+    res.wakeup_sent = (sent > 0);
+    res.method      = "hid_system_sleep";
+
+    // Poll up to maxPollMs (default 5s) to detect PC entering SUSPENDED state
+    while ((millis() - start) < maxPollMs) {
+        UsbStatusSnapshot st = getStatus();
+        if (st.state == UsbConnState::SUSPENDED) {
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(WAKEUP_POLL_INTERVAL_MS));
+    }
+
+    res.waited_ms    = millis() - start;
+    res.final_status = getStatus();
+    res.pc_awake     = (res.final_status.state == UsbConnState::CONNECTED);
+
+    if (!res.wakeup_sent) {
+        res.message = "Không thể gửi HID System Sleep report (HID endpoint chưa sẵn sàng)";
+    } else if (res.final_status.state == UsbConnState::SUSPENDED) {
+        res.message = "Đã gửi lệnh HID Sleep (0x82) — PC đã chuyển sang trạng thái ngủ sau " +
+                      String(res.waited_ms) + " ms";
+    } else {
+        res.message = "Đã gửi lệnh HID Sleep (0x82) tới PC — trạng thái USB sau " +
+                      String(res.waited_ms) + " ms: " + String(usbStateToString(res.final_status.state));
+    }
+    return res;
 }
 
 void UsbHidManager::resetUsbController() {

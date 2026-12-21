@@ -25,6 +25,7 @@ public:
     void releaseAll();
     void resetUsbController();
     WakeupResult remoteWakeup(uint32_t maxPollMs = 5000);
+    WakeupResult sleepHost(uint32_t maxPollMs = 5000);
     WakeupResult reconnectUsb(uint32_t maxPollMs = 5000, bool force = false);
 
 private:

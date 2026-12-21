@@ -35,6 +35,7 @@ void ApiServer::begin(StorageManager* storage,
     server_.on("/api/v1/task/stop", HTTP_POST, [this]() { handleTaskStop(); });
     server_.on("/api/v1/hid/release-all", HTTP_POST, [this]() { handleHidReleaseAll(); });
     server_.on("/api/v1/hid/wakeup", HTTP_POST, [this]() { handleHidWakeup(); });
+    server_.on("/api/v1/hid/sleep", HTTP_POST, [this]() { handleHidSleep(); });
     server_.on("/api/v1/hid/reconnect", HTTP_POST, [this]() { handleHidReconnect(); });
     server_.on("/api/v1/system/reboot", HTTP_POST, [this]() { handleSystemReboot(); });
     server_.on("/api/v1/system/reset-wifi", HTTP_POST, [this]() { handleSystemResetWifi(); });
@@ -569,6 +570,43 @@ void ApiServer::handleHidWakeup() {
     doc["ok"]          = res.wakeup_sent;
     doc["wakeup_sent"] = res.wakeup_sent;
     doc["pc_awake"]    = res.pc_awake;
+    doc["method"]      = res.method;
+    doc["waited_ms"]   = res.waited_ms;
+    doc["message"]     = res.message;
+
+    JsonObject pc = doc["pc_connection"].to<JsonObject>();
+    pc["transport"]             = "USB_HID";
+    pc["state"]                 = usbStateToString(usb.state);
+    pc["connected"]             = (usb.state == UsbConnState::CONNECTED);
+    pc["mounted"]               = usb.mounted;
+    pc["suspended"]             = usb.suspended;
+    pc["hw_suspended"]          = usb.hw_suspended;
+    pc["hid_ready"]             = usb.hid_ready;
+    pc["remote_wakeup_enabled"] = usb.remote_wakeup_enabled;
+    pc["last_event"]            = usb.last_event;
+
+    sendJson(res.wakeup_sent ? 200 : 409, doc);
+}
+
+void ApiServer::handleHidSleep() {
+    if (!requireAuth()) return;
+
+    uint32_t waitMs = WAKEUP_POLL_TIMEOUT_MS;
+    if (server_.hasArg("wait_ms")) {
+        uint32_t reqWait = static_cast<uint32_t>(server_.arg("wait_ms").toInt());
+        if (reqWait > 0 && reqWait <= WAKEUP_POLL_TIMEOUT_MS) {
+            waitMs = reqWait;
+        }
+    }
+
+    engine_->emergencyRelease();
+    WakeupResult res = hid_->sleepHost(waitMs);
+    const UsbStatusSnapshot& usb = res.final_status;
+
+    JsonDocument doc;
+    doc["ok"]          = res.wakeup_sent;
+    doc["sleep_sent"]  = res.wakeup_sent;
+    doc["pc_sleeping"] = (usb.state == UsbConnState::SUSPENDED);
     doc["method"]      = res.method;
     doc["waited_ms"]   = res.waited_ms;
     doc["message"]     = res.message;

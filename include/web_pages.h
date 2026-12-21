@@ -246,6 +246,7 @@ static const char DASHBOARD_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
       <div class="row">
         <button class="btn-danger" onclick="apiPost('/api/v1/hid/release-all')">Nhả toàn bộ phím</button>
         <button class="btn-sec" id="btnWake" onclick="wakePc('/api/v1/hid/wakeup','btnWake','Đánh thức PC')">Đánh thức PC</button>
+        <button class="btn-warn" id="btnSleep" onclick="sleepPc()">Ngủ PC (Sleep)</button>
         <button class="btn-sec" id="btnReconn" onclick="wakePc('/api/v1/hid/reconnect','btnReconn','Kết nối lại USB')">Kết nối lại USB</button>
       </div>
     </div>
@@ -353,6 +354,10 @@ async function wakePc(url,btnId,label){
     btn.textContent=label;
   }
 }
+async function sleepPc(){
+  if(!confirm('Gửi yêu cầu USB HID Sleep để đưa máy tính vào chế độ Ngủ (Sleep)?')) return;
+  await wakePc('/api/v1/hid/sleep','btnSleep','Ngủ PC (Sleep)');
+}
 function confirmAction(text,url){
   if(confirm(text)) apiPost(url);
 }
@@ -374,6 +379,11 @@ async function refreshStatus(){
     if(btnReconn && btnReconn.textContent==='Kết nối lại USB'){
       btnReconn.disabled=(u.state==='SUSPENDED');
       btnReconn.title=(u.state==='SUSPENDED')?'PC đang ngủ (SUSPENDED) — hãy bấm Đánh thức PC':'Reset lõi USB khi PC đã thức nhưng mất kết nối';
+    }
+    const btnSleep=document.getElementById('btnSleep');
+    if(btnSleep && btnSleep.textContent==='Ngủ PC (Sleep)'){
+      btnSleep.disabled=(u.state!=='CONNECTED');
+      btnSleep.title=(u.state==='CONNECTED')?'Gửi mã USB HID System Sleep (0x82)':'Chỉ dùng được khi USB PC đang kết nối';
     }
 
     const t=d.task;

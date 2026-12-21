@@ -45,6 +45,7 @@ private:
     void handleTaskStop();
     void handleHidReleaseAll();
     void handleHidWakeup();
+    void handleHidSleep();
     void handleHidReconnect();
     void handleSystemReboot();
     void handleSystemResetWifi();
